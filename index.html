@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Below the Pixel: an observatory of what sensors miss</title>
+<meta name="description" content="One place on Earth, as each sensing system sees it, and what every one of them misses. An open prototype that reads live satellite, land-cover and species archives.">
+<link rel="preload" href="fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-title">
+    <h1 class="vh">Below the Pixel</h1>
+    <canvas id="title" aria-hidden="true"></canvas>
+    <p class="lede">One place on Earth, as each sensing system sees it, and what every one of them misses.</p>
+    <p class="found" id="found" role="status" aria-live="polite">Reading the archives for this place.</p>
+    <p class="note">Prototype <span id="version"></span>. Everything on this page loads live from public archives. Nothing is mocked.</p>
+  </div>
+
+  <section class="where" aria-label="Where you are looking">
+    <div class="where-map">
+      <div class="where-view" id="context-view" title="Click to move the frame">
+        <canvas id="context-img" width="512" height="512"></canvas>
+        <svg id="context-marks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p class="plate-status" id="context-status">Loading</p>
+      </div>
+    </div>
+    <div class="where-text">
+      <p class="where-name" id="place-name"></p>
+      <p class="where-coord" id="place-coord"></p>
+      <p class="where-frame">The square is the frame: <span id="frame-size"></span>. Every picture below shows exactly this square. Click the map to move it.</p>
+      <form id="go" class="go">
+        <label for="go-text">Find a place, or type latitude, longitude</label>
+        <div class="go-row">
+          <input id="go-text" type="text" autocomplete="off" placeholder="Banni grasslands, or 23.5, 69.6">
+          <button type="submit">Look here</button>
+        </div>
+        <div class="go-row">
+          <button type="button" class="quiet" id="go-me">Use my location</button>
+          <button type="button" class="quiet" id="go-wide">Wider map</button>
+        </div>
+        <p class="go-msg" id="go-msg" role="status"></p>
+      </form>
+    </div>
+  </section>
+</header>
+
+<main>
+
+  <section class="band" id="measured">
+    <div class="band-head">
+      <h2>Measured from orbit</h2>
+      <p>Three instruments photographed this square. Each picture is drawn at the instrument's real pixel size, so one block is one measurement. The white square in the corner of each picture is a single pixel.</p>
+    </div>
+    <div class="plates plates-3" id="plates-measured"></div>
+  </section>
+
+  <section class="band" id="modelled">
+    <div class="band-head">
+      <h2>Decided by models</h2>
+      <p>A land-cover map is not a measurement. A model looked at satellite images and put every pixel into one class from a fixed list. Three maps, three lists, three answers about the same ground.</p>
+    </div>
+    <div class="plates plates-4" id="plates-modelled"></div>
+  </section>
+
+  <div class="readout" id="readout" role="status" aria-live="polite">
+    <span class="readout-hint">Point at any picture to read what each map says about that spot. Click or tap to add what you know about it.</span>
+  </div>
+
+  <section class="band" id="revisit">
+    <div class="band-head">
+      <h2>How often each one looked</h2>
+      <p>A satellite sees a place only when it passes overhead and the sky is clear. One mark is one day in the past year. Click a mark to load that day's picture above.</p>
+    </div>
+    <div class="calendar" id="calendar"></div>
+    <ul class="key" aria-label="Key">
+      <li><span class="sw sw-clear"></span>passed, sky mostly clear</li>
+      <li><span class="sw sw-cloud"></span>passed, cloud in the way</li>
+      <li><span class="sw sw-none"></span>did not pass</li>
+      <li><span class="sw sw-gap"></span>longest wait for a clear view</li>
+      <li><span class="sw sw-pick"></span>the day shown above</li>
+    </ul>
+  </section>
+
+  <section class="band" id="ledger">
+    <div class="band-head">
+      <h2>Recorded by naturalists</h2>
+      <p>The Global Biodiversity Information Facility gathers species records from museums, surveys and apps such as eBird and iNaturalist. This is everything it holds for the frame.</p>
+    </div>
+    <div class="sheet" id="ledger-body"><p class="pending">Asking GBIF what is on record here</p></div>
+  </section>
+
+  <section class="band" id="witness">
+    <div class="band-head">
+      <h2>Told by people who know the place</h2>
+      <p>Sensors and models miss what is small, seasonal, underground, sacred or simply unrecorded. Records here come from people. Each one keeps its source and its terms, and is never merged into the instrument data above.</p>
+    </div>
+    <div class="sheet">
+      <div class="witness-bar">
+        <button type="button" id="w-add">Add a record for this place</button>
+        <button type="button" class="quiet" id="w-export">Save my records as a file</button>
+        <label class="check"><input type="checkbox" id="w-show" checked> Show records on the pictures</label>
+      </div>
+      <ol class="witness-list" id="w-list"></ol>
+      <p class="witness-empty" id="w-empty">No one has added anything for this frame yet. Click any picture above at the spot you know, or use the button.</p>
+      <p class="small" id="w-where"></p>
+    </div>
+  </section>
+
+  <section class="band" id="method">
+    <div class="band-head">
+      <h2>Sources, method and limits</h2>
+      <p>What the page reads, how it compares things, and where it can mislead.</p>
+    </div>
+    <div class="sheet prose">
+      <h3>Limits to keep in mind</h3>
+      <ul>
+        <li>A pass counts as clear when cloud covers less than <span id="clear-pct"></span>% of the whole scene, which is about 110 km wide for Sentinel-2 and 185 km for Landsat. A scene marked clear can still have a cloud over this frame, and a cloudy one can have a gap.</li>
+        <li>Comparing maps means translating each producer's classes into shared ones. That translation is a judgement. The full table is below so you can disagree with it.</li>
+        <li>The 300 m map describes 2020 and the two 10 m maps describe 2021. Some of the difference is real change on the ground.</li>
+        <li>Species records show where naturalists go and what they enjoy recording. An empty row means nothing was recorded. It does not mean nothing lives there.</li>
+        <li>Each archive colours its pictures with its own recipe, so colour alone cannot be compared between instruments.</li>
+        <li>In this prototype, records from people are saved in the browser of the person who wrote them. Shared review and publication are the next thing to build.</li>
+      </ul>
+
+      <h3>Where the data comes from</h3>
+      <div class="scroll">
+      <table>
+        <thead><tr><th>Source</th><th>What it is</th><th>Who makes it</th><th>Terms</th><th>Read through</th></tr></thead>
+        <tbody>
+          <tr><td>MODIS Terra corrected reflectance</td><td>Daily true-colour picture, 250 m</td><td>NASA</td><td>Free and open</td><td>NASA GIBS</td></tr>
+          <tr><td>Landsat Collection 2, Level 2</td><td>Surface reflectance, 30 m</td><td>USGS and NASA</td><td>Public domain</td><td>Microsoft Planetary Computer</td></tr>
+          <tr><td>Sentinel-2 Level 2A</td><td>True-colour picture, 10 m</td><td>ESA, Copernicus programme</td><td>Free, full and open; contains modified Copernicus Sentinel data</td><td>Microsoft Planetary Computer</td></tr>
+          <tr><td>ESA CCI Land Cover 2020</td><td>Annual land-cover map, 300 m</td><td>ESA Climate Change Initiative and Copernicus Climate Change Service</td><td>Free with credit</td><td>Microsoft Planetary Computer</td></tr>
+          <tr><td>ESA WorldCover 2021 v200</td><td>Land-cover map, 10 m, 11 classes</td><td>ESA WorldCover consortium</td><td>CC BY 4.0</td><td>Microsoft Planetary Computer</td></tr>
+          <tr><td>Annual land cover v02, 2021</td><td>Land-cover map, 10 m, 9 classes</td><td>Impact Observatory, Microsoft, Esri</td><td>CC BY 4.0</td><td>Microsoft Planetary Computer</td></tr>
+          <tr><td>GBIF occurrence records</td><td>Species records with coordinates</td><td>Thousands of publishers, gathered by GBIF</td><td>Set by each dataset: CC0, CC BY or CC BY-NC</td><td>GBIF API</td></tr>
+          <tr><td>Sentinel-2 cloudless 2016 with place names</td><td>Wide view used only to choose a place</td><td>EOX; names from OpenStreetMap contributors</td><td>CC BY 4.0; ODbL</td><td>EOX Maps</td></tr>
+          <tr><td>Nominatim</td><td>Place search and place names</td><td>OpenStreetMap contributors</td><td>ODbL</td><td>OpenStreetMap Nominatim</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <h3>How map classes are translated for comparison</h3>
+      <p>Two pixels count as agreeing when their classes translate to the same shared class.</p>
+      <div class="scroll" id="harmony"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <p>Below the Pixel is an open prototype by Rahul Malik, Global South Solidarities. Code under the MIT licence. Typeface: Atkinson Hyperlegible Next, SIL Open Font Licence.</p>
+</footer>
+
+<dialog id="w-dialog" aria-labelledby="w-title">
+  <form id="w-form" method="dialog">
+    <h2 id="w-title">Add what you know about this spot</h2>
+    <p class="small" id="w-spot"></p>
+    <p class="small said" id="w-said"></p>
+
+    <label for="w-kind">What are you adding?</label>
+    <select id="w-kind" required>
+      <option value="living">A plant, animal or other living thing</option>
+      <option value="sound">A sound</option>
+      <option value="name">A name for this place</option>
+      <option value="use">How this land is used</option>
+      <option value="season">Something that happens in a season</option>
+      <option value="correction">A correction to one of the maps</option>
+      <option value="question">A question the sensors should answer</option>
+    </select>
+
+    <label for="w-text">In your own words</label>
+    <textarea id="w-text" rows="4" required maxlength="1200"></textarea>
+
+    <label for="w-basis">How do you know?</label>
+    <select id="w-basis" required>
+      <option value="saw">I saw or heard it myself</option>
+      <option value="live">I live or work here</option>
+      <option value="told">Someone here told me</option>
+      <option value="document">A document or record</option>
+    </select>
+
+    <div class="two">
+      <div>
+        <label for="w-date">When (optional)</label>
+        <input id="w-date" type="date">
+      </div>
+      <div>
+        <label for="w-who">Your name, or leave empty</label>
+        <input id="w-who" type="text" maxlength="80" autocomplete="name">
+      </div>
+    </div>
+
+    <label for="w-terms">Who may use this record?</label>
+    <select id="w-terms" required>
+      <option value="open">Anyone, if they credit the source (CC BY 4.0)</option>
+      <option value="ask">Show it here, but ask me before copying it</option>
+      <option value="sensitive">The place is sensitive: never publish the exact location</option>
+    </select>
+
+    <div class="dialog-actions">
+      <button type="submit" id="w-save">Save record</button>
+      <button type="button" class="quiet" id="w-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/config.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/classes.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/title.js"></script>
+<script src="js/lens.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/ledger.js"></script>
+<script src="js/witness.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
